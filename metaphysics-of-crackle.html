@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Metaphysics of Crackle Lineage</title>
+    <style>
+        :root {
+            --sepia-dark: #1a1715;
+            --sepia-light: #d4c5b9;
+            --crackle-red: #8b0000;
+            --text-muted: #8c7f75;
+        }
+
+        body,
+        html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: var(--sepia-dark);
+            font-family: "Courier New", Courier, monospace;
+            color: var(--sepia-light);
+            user-select: none;
+        }
+
+        #canvas-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        #overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 20;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: rgba(26, 23, 21, 0.95);
+            transition: opacity 2s ease-in-out;
+        }
+
+        .title-block {
+            text-align: center;
+            max-width: 800px;
+            padding: 3rem;
+            border: 1px solid var(--sepia-light);
+            box-shadow: 0 0 30px rgba(0, 0, 0, 0.8);
+            background: repeating-linear-gradient(0deg,
+                    rgba(0, 0, 0, 0.2),
+                    rgba(0, 0, 0, 0.2) 1px,
+                    transparent 1px,
+                    transparent 2px);
+        }
+
+        h1 {
+            font-size: 2.2rem;
+            text-transform: uppercase;
+            letter-spacing: 0.2rem;
+            margin-bottom: 0.5rem;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.8);
+        }
+
+        .subtitle {
+            font-size: 1rem;
+            opacity: 0.7;
+            margin-bottom: 2rem;
+            font-style: italic;
+        }
+
+        .manifesto {
+            font-size: 0.9rem;
+            line-height: 1.7;
+            text-align: left;
+            margin-bottom: 3rem;
+            padding-left: 1.5rem;
+            border-left: 3px solid var(--crackle-red);
+        }
+
+        .highlight {
+            color: var(--crackle-red);
+            font-weight: bold;
+        }
+
+        button.main-btn {
+            background: rgba(139, 0, 0, 0.2);
+            color: var(--sepia-light);
+            border: 1px solid var(--crackle-red);
+            padding: 1rem 2rem;
+            font-family: inherit;
+            font-size: 1rem;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: all 0.3s;
+            letter-spacing: 0.1rem;
+        }
+
+        button.main-btn:hover {
+            background: var(--crackle-red);
+            color: white;
+            box-shadow: 0 0 20px rgba(139, 0, 0, 0.6);
+        }
+
+        #ui-layer {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            z-index: 5;
+            font-size: 0.75rem;
+            opacity: 0;
+            transition: opacity 2s;
+            pointer-events: none;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 15px;
+            border: 1px solid rgba(212, 197, 185, 0.2);
+        }
+
+        .ui-line {
+            margin: 5px 0;
+            opacity: 0.7;
+            letter-spacing: 0.05em;
+        }
+
+        /* Presentation Container */
+        #provocation-container {
+            position: absolute;
+            top: 45%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 85%;
+            max-width: 900px;
+            z-index: 8;
+            opacity: 0;
+            transition: opacity 1s ease-in-out;
+            background: rgba(15, 12, 10, 0.85);
+            backdrop-filter: blur(8px);
+            padding: 40px 50px;
+            border: 1px solid rgba(212, 197, 185, 0.15);
+            border-left: 4px solid var(--crackle-red);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.9);
+            pointer-events: none;
+        }
+
+        .fade-element {
+            opacity: 0;
+            transition: opacity 1.5s ease-in-out;
+            transform: translateY(10px);
+            transition: opacity 1.5s ease, transform 1.5s ease;
+        }
+
+        .fade-element.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .provocation-text {
+            font-family: "Georgia", "Times New Roman", serif;
+            font-size: 1.6rem;
+            line-height: 1.5;
+            font-style: italic;
+            margin-bottom: 0.5rem;
+            color: #ffffff;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 1);
+        }
+
+        .provocation-author {
+            font-family: "Courier New", Courier, monospace;
+            font-size: 0.85rem;
+            color: var(--crackle-red);
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 0.15em;
+            margin-bottom: 2rem;
+        }
+
+        .provocation-context {
+            font-family: "Courier New", Courier, monospace;
+            font-size: 0.95rem;
+            color: var(--text-muted);
+            line-height: 1.6;
+            margin-bottom: 2rem;
+            padding-left: 15px;
+            border-left: 2px solid rgba(212, 197, 185, 0.3);
+        }
+
+        .provocation-question {
+            font-family: "Courier New", Courier, monospace;
+            font-size: 1.15rem;
+            color: var(--sepia-light);
+            line-height: 1.6;
+            padding-top: 25px;
+            border-top: 1px dashed rgba(212, 197, 185, 0.2);
+            font-weight: bold;
+        }
+
+        /* Presentation Controls */
+        #controls-layer {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 15;
+            display: flex;
+            gap: 15px;
+            opacity: 0;
+            transition: opacity 2s;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px 20px;
+            border: 1px solid rgba(212, 197, 185, 0.3);
+            border-radius: 30px;
+            align-items: center;
+        }
+
+        .ctrl-btn {
+            background: transparent;
+            color: var(--sepia-light);
+            border: none;
+            padding: 8px 15px;
+            font-family: inherit;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: all 0.2s;
+            letter-spacing: 0.1em;
+        }
+
+        .ctrl-btn:hover {
+            color: white;
+            text-shadow: 0 0 10px white;
+        }
+
+        .ctrl-btn.active {
+            color: var(--crackle-red);
+            font-weight: bold;
+        }
+
+        .slide-indicator {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            padding: 0 15px;
+            border-left: 1px solid rgba(212, 197, 185, 0.3);
+            border-right: 1px solid rgba(212, 197, 185, 0.3);
+        }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+
+<body>
+
+    <div id="canvas-container"></div>
+
+    <div id="ui-layer">
+        <div class="ui-line">EPOCH: Postmodern Terminal Time</div>
+        <div class="ui-line">LOCATION: Psycho-geographic Undead Zone</div>
+        <div class="ui-line">STATUS: Anterograde Amnesia Active</div>
+        <div class="ui-line" id="camera-status">TARGET_LOCK: 01_PLANTATION</div>
+    </div>
+
+    <!-- Presentation Content -->
+    <div id="provocation-container">
+        <div class="fade-element" id="el-quote">
+            <div class="provocation-text" id="prov-text"></div>
+            <div class="provocation-author" id="prov-author"></div>
+        </div>
+        <div class="fade-element provocation-context" id="el-context"></div>
+        <div class="fade-element provocation-question" id="el-question"></div>
+    </div>
+
+    <!-- Presentation Controls -->
+    <div id="controls-layer">
+        <button class="ctrl-btn" id="btn-prev">❮ Prev</button>
+        <button class="ctrl-btn active" id="btn-playpause">Auto: ON</button>
+        <span class="slide-indicator" id="slide-count">1 / 4</span>
+        <button class="ctrl-btn" id="btn-next">Next ❯</button>
+    </div>
+
+    <div id="overlay">
+        <div class="title-block">
+            <h1>Metaphysics of Crackle Lineage</h1>
+            <div class="subtitle">A dyschronic world where the future failed to arrive.</div>
+
+            <div class="manifesto">
+                <p>"Time was always-already out of joint for the slave, and Afrofuturism and hauntology can now be heard
+                    as two versions of the same condition." — Mark Fisher</p>
+                <p>You are entering an abstract space-time governed by the terminal temporality of postmodernity.</p>
+                <p>History is a palimpsest of erased names and audio crackle. The <span class="highlight">audible seam
+                        of the recording</span> is exposed. Time is broken, plastic, and stretchable.</p>
+                <p>Warning: Anterograde amnesia prevents new memories. You are a revenant in an infinite archive.</p>
+            </div>
+
+            <button class="main-btn" id="enter-btn">Initiate Temporal Disjunction</button>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // AUDIO SYNTHESIS
+        // ==========================================
+        let audioCtx;
+        function initAudio() {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+            const bufferSize = audioCtx.sampleRate * 2;
+            const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+            const output = noiseBuffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) {
+                output[i] = Math.random() * 2 - 1;
+            }
+            const whiteNoise = audioCtx.createBufferSource();
+            whiteNoise.buffer = noiseBuffer;
+            whiteNoise.loop = true;
+
+            const hissFilter = audioCtx.createBiquadFilter();
+            hissFilter.type = 'highpass';
+            hissFilter.frequency.value = 2500;
+
+            const hissGain = audioCtx.createGain();
+            hissGain.gain.value = 0.02;
+
+            whiteNoise.connect(hissFilter).connect(hissGain).connect(audioCtx.destination);
+            whiteNoise.start();
+
+            setInterval(() => {
+                if (Math.random() > 0.4) return;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+
+                osc.type = Math.random() > 0.5 ? 'sine' : 'triangle';
+                osc.frequency.setValueAtTime(600 + Math.random() * 1000, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(50, audioCtx.currentTime + 0.02);
+
+                gain.gain.setValueAtTime(0.05 + Math.random() * 0.1, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.02);
+
+                osc.connect(gain).connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.03);
+            }, 80);
+
+            const droneOsc = audioCtx.createOscillator();
+            droneOsc.type = 'sawtooth';
+            droneOsc.frequency.value = 43.65;
+
+            const droneFilter = audioCtx.createBiquadFilter();
+            droneFilter.type = 'lowpass';
+            droneFilter.frequency.value = 150;
+
+            const lfo = audioCtx.createOscillator();
+            lfo.type = 'sine';
+            lfo.frequency.value = 0.05;
+            const lfoGain = audioCtx.createGain();
+            lfoGain.gain.value = 100;
+            lfo.connect(droneFilter.frequency);
+            lfo.start();
+
+            const droneGain = audioCtx.createGain();
+            droneGain.gain.value = 0.12;
+
+            droneOsc.connect(droneFilter).connect(droneGain).connect(audioCtx.destination);
+            droneOsc.start();
+        }
+
+        // ==========================================
+        // THREE.JS WORLD BUILDING
+        // ==========================================
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x1a1715, 0.015);
+
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+
+        // Dynamic Camera targets for lerping
+        let camRadius = 25;
+        let camHeight = 5;
+        let lookHeight = 5;
+        let currentLookAt = new THREE.Vector3(0, 5, 0);
+        let targetLookAt = new THREE.Vector3(0, 5, 0);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: false });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        container.appendChild(renderer.domElement);
+
+        const ambientLight = new THREE.AmbientLight(0x403020, 1.5);
+        scene.add(ambientLight);
+        const paleLight = new THREE.PointLight(0xd4c5b9, 1, 50);
+        paleLight.position.set(0, 10, 0);
+        scene.add(paleLight);
+        const redGlow = new THREE.PointLight(0x8b0000, 2, 30);
+        redGlow.position.set(0, 2, 0);
+        scene.add(redGlow);
+
+        // Ground/Turntable
+        const groundGeo = new THREE.PlaneGeometry(200, 200, 32, 32);
+        const groundMat = new THREE.MeshBasicMaterial({ color: 0x111111, wireframe: true, transparent: true, opacity: 0.3 });
+        const ground = new THREE.Mesh(groundGeo, groundMat);
+        ground.rotation.x = -Math.PI / 2;
+        scene.add(ground);
+
+        const grooves = new THREE.Group();
+        for (let i = 1; i < 20; i++) {
+            const ringGeo = new THREE.TorusGeometry(i * 2, 0.02, 8, 64);
+            const ringMat = new THREE.MeshBasicMaterial({ color: 0x332a22 });
+            const ring = new THREE.Mesh(ringGeo, ringMat);
+            ring.rotation.x = Math.PI / 2;
+            ring.position.y = 0.01;
+            grooves.add(ring);
+        }
+        scene.add(grooves);
+
+        // Ruins
+        const ruins = new THREE.Group();
+        const columnGeo = new THREE.CylinderGeometry(0.5, 0.6, 15, 8);
+        const columnMat = new THREE.MeshLambertMaterial({ color: 0x1a1510, flatShading: true });
+        for (let i = 0; i < 15; i++) {
+            const col = new THREE.Mesh(columnGeo, columnMat);
+            const angle = Math.random() * Math.PI * 2;
+            const radius = 10 + Math.random() * 30;
+            col.position.x = Math.cos(angle) * radius;
+            col.position.z = Math.sin(angle) * radius;
+            col.position.y = 7.5 - (Math.random() * 5);
+            col.rotation.x = (Math.random() - 0.5) * 0.2;
+            col.rotation.z = (Math.random() - 0.5) * 0.2;
+            ruins.add(col);
+        }
+        scene.add(ruins);
+
+        // Broadcast Tower
+        const towerGeo = new THREE.OctahedronGeometry(2, 1);
+        const towerMat = new THREE.MeshBasicMaterial({ color: 0x000000, wireframe: true });
+        const tower = new THREE.Mesh(towerGeo, towerMat);
+        tower.position.y = 12;
+        tower.scale.set(1, 4, 1);
+        scene.add(tower);
+
+        const coreGeo = new THREE.OctahedronGeometry(1.8, 0);
+        const coreMat = new THREE.MeshBasicMaterial({ color: 0x8b0000 });
+        const core = new THREE.Mesh(coreGeo, coreMat);
+        core.position.y = 12;
+        core.scale.set(1, 3.8, 1);
+        scene.add(core);
+
+        const echoRings = [];
+        for (let i = 0; i < 3; i++) {
+            const echoGeo = new THREE.TorusGeometry(1, 0.05, 16, 100);
+            const echoMat = new THREE.MeshBasicMaterial({ color: 0xd4c5b9, transparent: true, opacity: 0, wireframe: true });
+            const echoRing = new THREE.Mesh(echoGeo, echoMat);
+            echoRing.rotation.x = Math.PI / 2;
+            echoRing.position.y = 10;
+            scene.add(echoRing);
+            echoRings.push({ mesh: echoRing, scale: 1 + i * 5, life: i * 0.33 });
+        }
+
+        const ghosts = [];
+        const ghostGeo = new THREE.IcosahedronGeometry(0.8, 0);
+        const ghostMat = new THREE.MeshBasicMaterial({ color: 0x444444, wireframe: true, transparent: true, opacity: 0.6 });
+        for (let i = 0; i < 8; i++) {
+            const ghost = new THREE.Mesh(ghostGeo, ghostMat);
+            ghost.position.set((Math.random() - 0.5) * 40, 2 + Math.random() * 8, (Math.random() - 0.5) * 40);
+            ghost.userData = { speed: 0.01 + Math.random() * 0.02, angle: Math.random() * Math.PI * 2, radius: 5 + Math.random() * 20, yOffset: ghost.position.y, yPhase: Math.random() * Math.PI * 2 };
+            scene.add(ghost);
+            ghosts.push(ghost);
+        }
+
+        // --- POST-PROCESSING ---
+        const renderTarget = new THREE.WebGLRenderTarget(window.innerWidth * window.devicePixelRatio, window.innerHeight * window.devicePixelRatio);
+        const orthoCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+        const postScene = new THREE.Scene();
+
+        const customShaderMaterial = new THREE.ShaderMaterial({
+            uniforms: {
+                tDiffuse: { value: renderTarget.texture },
+                time: { value: 0.0 },
+                resolution: { value: new THREE.Vector2(window.innerWidth, window.innerHeight) }
+            },
+            vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position, 1.0); }`,
+            fragmentShader: `
+                uniform sampler2D tDiffuse; uniform float time; varying vec2 vUv;
+                float rand(vec2 co){ return fract(sin(dot(co.xy ,vec2(12.9898,78.233))) * 43758.5453); }
+                void main() {
+                    vec4 texColor = texture2D(tDiffuse, vUv);
+                    float r = texColor.r * 0.393 + texColor.g * 0.769 + texColor.b * 0.189;
+                    float g = texColor.r * 0.349 + texColor.g * 0.686 + texColor.b * 0.168;
+                    float b = texColor.r * 0.272 + texColor.g * 0.534 + texColor.b * 0.131;
+                    vec3 sepia = vec3(r, g, b) * 1.2; 
+                    vec3 color = mix(texColor.rgb, sepia, 0.9); 
+                    color += (rand(vUv * time) - 0.5) * 0.15; // noise
+                    if (rand(vec2(vUv.x * 10.0, floor(time * 20.0))) > 0.99) color -= 0.3; // dark scratch
+                    if (rand(vec2(vUv.x * 5.0, floor(time * 15.0))) > 0.995) color += 0.2; // white scratch
+                    color -= sin(vUv.y * 600.0 - time * 5.0) * 0.03; // scanline
+                    if (mod(time, 4.0) > 3.8 && abs(vUv.y - rand(vec2(time))*1.5) < 0.1) {
+                         color += vec3(0.1, 0.0, 0.0);
+                         color.r = texture2D(tDiffuse, vUv + vec2(0.01, 0.0)).r;
+                    }
+                    float vignette = smoothstep(0.8, 0.3, distance(vUv, vec2(0.5, 0.5)));
+                    color *= vignette;
+                    gl_FragColor = vec4(color, 1.0);
+                }
+            `
+        });
+        postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), customShaderMaterial));
+
+        // ==========================================
+        // PRESENTATION LOGIC
+        // ==========================================
+        const slides = [
+            {
+                tag: "01_PHANTOM_PLANTATION",
+                quote: "It's easy to get lost in these thickets and fogs, these phantom plantations built on casual cruelty...",
+                author: "Mark Fisher",
+                context: "Fisher argues that the systemic extraction of slavery forced the Afrodiasporic experience into a temporal loop. They were the first to experience 'future shock'—violently abducted into the abstract space-time of Capital.",
+                question: "As the camera sinks into the ruins: Is this environment a shattered relic of the past, or the invisible foundation of our current postmodern reality?",
+                cam: { radius: 12, height: 1, lookY: 8 } // Low angle, inside columns
+            },
+            {
+                tag: "02_THE_AUDIBLE_SEAM",
+                quote: "The surface noise of the sample unsettles the illusion of presence... by introducing the technical frame, the material pre-condition of the recording.",
+                author: "Mark Fisher",
+                context: "Rockist criticism fetishizes 'live' authenticity. Hauntology, however, weaponizes vinyl crackle and hiss to expose the machinery. It demands we acknowledge that we are listening to ghosts.",
+                question: "Look at the spinning grooves below. How does the constant visual and auditory 'crackle' change your relationship to this digital space? Does it feel broken, or honest?",
+                cam: { radius: 5, height: 18, lookY: 0 } // High angle, looking down at turntable
+            },
+            {
+                tag: "03_ACOUSMATIC_REALM",
+                quote: "Separated from its cause, the Echoplex creates an ominousness without an object, an all-pervasive feeling of force undefined...",
+                author: "Kodwo Eshun",
+                context: "In Afrofuturist dub-science, the producer acts as an 'acousmatician'—a necromancer detaching voices from physical bodies, turning the living into 'ghosts of ghosts of effects.'",
+                question: "Focus on the broadcasting tower. If technology makes us all 'speaking voids,' who or what is transmitting the signal you are caught inside?",
+                cam: { radius: 25, height: 12, lookY: 12 } // Orbiting the tower
+            },
+            {
+                tag: "04_TERMINAL_TIME",
+                quote: "Our problem... is not so much that we are seduced by our memories of long ago, but that we cannot produce new memories.",
+                author: "Mark Fisher",
+                context: "Postmodernity suffers from anterograde amnesia. Having lost the ability to imagine a new future, culture retreats into pastiche, endlessly recombining the past in a terminal retro-time.",
+                question: "As we pull back to view the entire system: Does this continuous, unbroken loop feel like a sanctuary from history, or a prison?",
+                cam: { radius: 50, height: 35, lookY: 5 } // Wide establishing shot
+            }
+        ];
+
+        let currentSlide = 0;
+        let isAutoPlaying = true;
+        let slideTimer;
+        let autoAdvanceMs = 20000; // 20 seconds per slide
+
+        const elContainer = document.getElementById('provocation-container');
+        const elQuote = document.getElementById('el-quote');
+        const elContext = document.getElementById('el-context');
+        const elQuestion = document.getElementById('el-question');
+        const camStatus = document.getElementById('camera-status');
+        const slideCount = document.getElementById('slide-count');
+        const btnPlayPause = document.getElementById('btn-playpause');
+
+        function renderSlide(index) {
+            const slide = slides[index];
+
+            // 1. Fade out everything
+            elContainer.style.opacity = '0';
+            elQuote.classList.remove('visible');
+            elContext.classList.remove('visible');
+            elQuestion.classList.remove('visible');
+
+            // 2. Update Environment Targets
+            camRadius = slide.cam.radius;
+            camHeight = slide.cam.height;
+            targetLookAt.set(0, slide.cam.lookY, 0);
+            camStatus.innerText = `TARGET_LOCK: ${slide.tag}`;
+            slideCount.innerText = `${index + 1} / ${slides.length}`;
+
+            // 3. Set Text & Staggered Fade In
+            setTimeout(() => {
+                document.getElementById('prov-text').innerText = `"${slide.quote}"`;
+                document.getElementById('prov-author').innerText = `- ${slide.author}`;
+                elContext.innerText = slide.context;
+                elQuestion.innerText = slide.question;
+
+                elContainer.style.opacity = '1';
+
+                setTimeout(() => elQuote.classList.add('visible'), 500);
+                setTimeout(() => elContext.classList.add('visible'), 3000);
+                setTimeout(() => elQuestion.classList.add('visible'), 7000);
+
+            }, 1000); // Wait for container fade out
+        }
+
+        function nextSlide() {
+            currentSlide = (currentSlide + 1) % slides.length;
+            renderSlide(currentSlide);
+            if (isAutoPlaying) resetTimer();
+        }
+
+        function prevSlide() {
+            currentSlide = (currentSlide - 1 + slides.length) % slides.length;
+            renderSlide(currentSlide);
+            if (isAutoPlaying) resetTimer();
+        }
+
+        function toggleAutoPlay() {
+            isAutoPlaying = !isAutoPlaying;
+            if (isAutoPlaying) {
+                btnPlayPause.innerText = "Auto: ON";
+                btnPlayPause.classList.add('active');
+                resetTimer();
+            } else {
+                btnPlayPause.innerText = "Auto: PAUSED";
+                btnPlayPause.classList.remove('active');
+                clearTimeout(slideTimer);
+            }
+        }
+
+        function resetTimer() {
+            clearTimeout(slideTimer);
+            if (isAutoPlaying) slideTimer = setTimeout(nextSlide, autoAdvanceMs);
+        }
+
+        // --- BIND CONTROLS ---
+        document.getElementById('btn-next').addEventListener('click', () => { nextSlide(); isAutoPlaying = false; toggleAutoPlay(); toggleAutoPlay(); }); // Hack to pause on manual intervention
+        document.getElementById('btn-prev').addEventListener('click', () => { prevSlide(); isAutoPlaying = false; toggleAutoPlay(); toggleAutoPlay(); });
+        btnPlayPause.addEventListener('click', toggleAutoPlay);
+
+        document.getElementById('enter-btn').addEventListener('click', () => {
+            initAudio();
+            document.getElementById('overlay').style.opacity = '0';
+            setTimeout(() => {
+                document.getElementById('overlay').style.display = 'none';
+                document.getElementById('ui-layer').style.opacity = '1';
+                document.getElementById('controls-layer').style.opacity = '1';
+                renderSlide(0);
+                resetTimer();
+            }, 2000);
+        });
+
+
+        // --- ANIMATION LOOP ---
+        const clock = new THREE.Clock();
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = clock.getDelta();
+            const elapsed = clock.getElapsedTime();
+
+            // Lerp Camera smoothly toward slide targets
+            const targetX = Math.sin(elapsed * 0.1) * camRadius;
+            const targetZ = Math.cos(elapsed * 0.1) * camRadius;
+            camera.position.lerp(new THREE.Vector3(targetX, camHeight, targetZ), 0.02);
+            currentLookAt.lerp(targetLookAt, 0.02);
+            camera.lookAt(currentLookAt);
+
+            grooves.rotation.z -= dt * 0.5;
+            tower.rotation.y += dt * 0.2;
+            core.material.opacity = 0.5 + Math.sin(elapsed * 4) * 0.5;
+
+            echoRings.forEach(ringObj => {
+                ringObj.life += dt * 0.5;
+                if (ringObj.life > 1) ringObj.life = 0;
+                ringObj.scale = 1 + ringObj.life * 25;
+                ringObj.mesh.scale.set(ringObj.scale, ringObj.scale, 1);
+                ringObj.mesh.material.opacity = (1 - ringObj.life) * 0.8;
+                ringObj.mesh.position.y = 10 - (ringObj.life * 8);
+            });
+
+            ghosts.forEach(ghost => {
+                const data = ghost.userData;
+                data.angle += data.speed;
+                ghost.position.x = Math.cos(data.angle) * data.radius;
+                ghost.position.z = Math.sin(data.angle) * data.radius;
+                ghost.position.y = data.yOffset + Math.sin(elapsed * 2 + data.yPhase) * 1.5;
+                ghost.rotation.x += dt;
+                ghost.rotation.y += dt;
+            });
+
+            renderer.setRenderTarget(renderTarget);
+            renderer.render(scene, camera);
+            customShaderMaterial.uniforms.time.value = elapsed;
+            renderer.setRenderTarget(null);
+            renderer.render(postScene, orthoCamera);
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            const pixelRatio = Math.min(window.devicePixelRatio, 2);
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderTarget.setSize(window.innerWidth * pixelRatio, window.innerHeight * pixelRatio);
+            customShaderMaterial.uniforms.resolution.value.set(window.innerWidth, window.innerHeight);
+        });
+
+        animate();
+    </script>
+</body>
+
+</html>

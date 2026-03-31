@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CCRU Simulation Shard</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #020202;
+            font-family: 'Courier New', Courier, monospace;
+            color: #00ff44;
+            user-select: none;
+        }
+
+        canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            background: radial-gradient(circle at center, transparent 40%, rgba(0, 0, 0, 0.8) 100%);
+        }
+
+        .scanlines {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(to bottom,
+                    rgba(255, 255, 255, 0),
+                    rgba(255, 255, 255, 0) 50%,
+                    rgba(0, 0, 0, 0.1) 50%,
+                    rgba(0, 0, 0, 0.1));
+            background-size: 100% 4px;
+            z-index: 11;
+            pointer-events: none;
+        }
+
+        header,
+        footer {
+            padding: 20px;
+            text-shadow: 0 0 5px #00ff44;
+            opacity: 0.8;
+        }
+
+        .title {
+            font-size: 1.2rem;
+            font-weight: bold;
+            letter-spacing: 2px;
+            animation: glitch 3s infinite;
+        }
+
+        .tagline {
+            font-size: 0.8rem;
+            margin-top: 5px;
+            color: #ff00ff;
+            text-shadow: 0 0 5px #ff00ff;
+        }
+
+        #terminal {
+            position: absolute;
+            bottom: 80px;
+            left: 20px;
+            max-width: 450px;
+            background: rgba(0, 20, 0, 0.75);
+            border-left: 4px solid #00ff44;
+            padding: 15px;
+            font-size: 0.85rem;
+            line-height: 1.4;
+            text-shadow: 0 0 2px #00ff44;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            pointer-events: auto;
+        }
+
+        .terminal-header {
+            font-weight: bold;
+            color: #ff00ff;
+            margin-bottom: 5px;
+            border-bottom: 1px solid #ff00ff;
+            display: inline-block;
+            padding-bottom: 2px;
+        }
+
+        footer {
+            font-size: 0.8rem;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        @keyframes glitch {
+            0% {
+                transform: translate(0)
+            }
+
+            20% {
+                transform: translate(-2px, 1px)
+            }
+
+            40% {
+                transform: translate(-1px, -1px)
+            }
+
+            60% {
+                transform: translate(2px, 1px)
+            }
+
+            80% {
+                transform: translate(1px, -1px)
+            }
+
+            100% {
+                transform: translate(0)
+            }
+        }
+
+        /* Loading screen */
+        #loader {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #000;
+            z-index: 100;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            transition: opacity 1s ease;
+        }
+
+        #loader span {
+            font-size: 2rem;
+            letter-spacing: 5px;
+            animation: blink 1s infinite alternate;
+        }
+
+        @keyframes blink {
+            from {
+                opacity: 1;
+            }
+
+            to {
+                opacity: 0.2;
+            }
+        }
+    </style>
+    <!-- Include Three.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+
+<body>
+    <div id="loader">
+        <span>INITIALIZING HYPERSTITION...</span>
+        <div style="font-size: 0.8rem; margin-top: 10px; color: #555;">Connecting to the Rhizome</div>
+    </div>
+
+    <div id="ui-layer">
+        <header>
+            <div class="title">SYS.CCRU_SHARD // MULTIVERSE_NODE</div>
+            <div class="tagline">theory-fiction-hyperstition-cyberpunk-schizoanalysis</div>
+        </header>
+        <div class="scanlines"></div>
+
+        <div id="terminal">
+            <div class="terminal-header">INTERCEPTED ARCHIVE [AUTO-DECRYPT]</div>
+            <div id="terminal-content">_</div>
+        </div>
+
+        <footer>
+            <div>STATUS: ACCELERATING</div>
+            <div>[MOUSE: NAVIGATE DETERRITORIALIZATION]</div>
+        </footer>
+    </div>
+
+    <script>
+        window.onload = function () {
+            // Remove loader
+            setTimeout(() => {
+                document.getElementById('loader').style.opacity = '0';
+                setTimeout(() => document.getElementById('loader').style.display = 'none', 1000);
+            }, 1500);
+
+            initSimulation();
+        };
+
+        function initSimulation() {
+            // --- SCENE SETUP ---
+            const scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0x05010a, 0.0035); // Dark purple/black fog
+
+            const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 0, 100);
+
+            const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); // optimize for high DPI
+            document.body.appendChild(renderer.domElement);
+
+            // --- LIGHTING ---
+            const ambientLight = new THREE.AmbientLight(0x222222);
+            scene.add(ambientLight);
+
+            const neonGreenLight = new THREE.PointLight(0x00ff44, 2, 200);
+            neonGreenLight.position.set(50, 50, 50);
+            scene.add(neonGreenLight);
+
+            const magentaLight = new THREE.PointLight(0xff00ff, 2, 200);
+            magentaLight.position.set(-50, -50, 0);
+            scene.add(magentaLight);
+
+            // --- DESERT OF THE REAL (Bottom Grid) ---
+            const gridHelper = new THREE.GridHelper(1000, 100, 0x00ff44, 0x113311);
+            gridHelper.position.y = -60;
+            scene.add(gridHelper);
+
+            // Top Grid for claustrophobia
+            const topGrid = new THREE.GridHelper(1000, 100, 0xff00ff, 0x331133);
+            topGrid.position.y = 60;
+            scene.add(topGrid);
+
+            // --- DECRYPTED ARCHIVE (TERMINAL LOGIC) ---
+            const archiveFragments = [
+                "\"...unlike trees or their roots, the rhizome connects any point to any other point... it brings into play very different regimes of signs... reducible neither to the One nor the multiple.\" - Deleuze & Guattari",
+                "\"Simulation is a process by which reality is replaced with its representation... the pure simulacra, something only ever referencing itself without any authentic reality behind it.\" - Baudrillard",
+                "\"Hyperstitions are fictions that make themselves real... All ideas can be understood as hyperstition using humans as hosts that bring them into existence.\" - Balić",
+                "\"...a surreal drug fueled collection of writing about Lovecraftian demons, numerology, ghost lemurs of Madagascar preserving the memories of psychic amphibians...\"",
+                "\"The Internet offers a space without physical bodies... women are treated as machines and because of this share a connection with them... emancipation of machines will bring about an emancipation of women.\" - Sadie Plant",
+                "\"...capitalism as an artificial intelligence... Land seems to be content in accepting that there is no alternative.\"",
+                "\"Blogging was a way of tricking myself back into doing serious writing... tricking people into doing serious philosophy...\" - Mark Fisher",
+                "\"This-major-writing will be called writing because it exceeds the logos... subject to a mutation of meaning... the loss of sense toward which they slide...\" - Derrida"
+            ];
+
+            let fragmentIndex = 0;
+            const terminalContent = document.getElementById('terminal-content');
+
+            function typeWriter(text, i, cb) {
+                if (i < text.length) {
+                    terminalContent.innerHTML = text.substring(0, i + 1) + '<span style="animation: blink 1s infinite alternate; color: #ff00ff;">_</span>';
+                    setTimeout(() => typeWriter(text, i + 1, cb), 20 + Math.random() * 30);
+                } else {
+                    setTimeout(cb, 10000); // Wait 10 seconds before typing the next quote
+                }
+            }
+
+            function nextFragment() {
+                const text = archiveFragments[fragmentIndex];
+                terminalContent.innerHTML = '';
+                typeWriter(text, 0, () => {
+                    fragmentIndex = (fragmentIndex + 1) % archiveFragments.length;
+                    nextFragment();
+                });
+            }
+
+            setTimeout(nextFragment, 2500);
+
+            // --- LORE TEXTS ---
+            const loreTexts = [
+                "FICTIONS THAT MAKE THEMSELVES REAL",
+                "CAPITALISM AS ARTIFICIAL INTELLIGENCE",
+                "GHOST LEMURS OF MADAGASCAR",
+                "DISAPPEARANCE OF THE REAL",
+                "PURE SIMULACRA",
+                "MEME MAGICK",
+                "SCHIZOANALYSIS",
+                "DETERRITORIALIZATION",
+                "THE DESERT OF THE REAL",
+                "THEORY-FICTION",
+                "A SPACE WITHOUT PHYSICAL BODIES",
+                "EMANCIPATION OF MACHINES",
+                "MUTATION OF MEANING"
+            ];
+
+            // Helper to generate text canvases
+            function createTextSprite(text) {
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                canvas.width = 512;
+                canvas.height = 64;
+
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.5)'; // Slight dark background
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                ctx.font = 'bold 24px "Courier New"';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+
+                // Add a red glitch shadow
+                ctx.fillStyle = '#ff0000';
+                ctx.fillText(text, canvas.width / 2 + 2, canvas.height / 2);
+
+                // Main text
+                ctx.fillStyle = '#00ff44';
+                ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+
+                const texture = new THREE.CanvasTexture(canvas);
+                const material = new THREE.SpriteMaterial({ map: texture, transparent: true });
+                const sprite = new THREE.Sprite(material);
+                sprite.scale.set(40, 5, 1);
+                return sprite;
+            }
+
+            // --- THE RHIZOME (Nodes and Lines) ---
+            const numNodes = 300;
+            const nodes = [];
+            const rhizomeGroup = new THREE.Group();
+            scene.add(rhizomeGroup);
+
+            const geometryPoints = [];
+            const nodeGeom = new THREE.BufferGeometry();
+
+            // Generate random node positions within a deep rectangular volume
+            for (let i = 0; i < numNodes; i++) {
+                const pos = new THREE.Vector3(
+                    (Math.random() - 0.5) * 400,
+                    (Math.random() - 0.5) * 100,
+                    (Math.random() - 0.5) * 800 - 200 // Deep Z space
+                );
+                nodes.push(pos);
+                geometryPoints.push(pos.x, pos.y, pos.z);
+            }
+
+            // Connect nodes to closest neighbors to form web
+            const lineMaterial = new THREE.LineBasicMaterial({
+                color: 0x334455,
+                transparent: true,
+                opacity: 0.3
+            });
+            const linePoints = [];
+
+            for (let i = 0; i < nodes.length; i++) {
+                // Find 2 closest nodes
+                const distances = [];
+                for (let j = 0; j < nodes.length; j++) {
+                    if (i !== j) {
+                        distances.push({ index: j, dist: nodes[i].distanceTo(nodes[j]) });
+                    }
+                }
+                distances.sort((a, b) => a.dist - b.dist);
+
+                // Connect to top 2
+                for (let k = 0; k < 2; k++) {
+                    linePoints.push(nodes[i]);
+                    linePoints.push(nodes[distances[k].index]);
+                }
+            }
+
+            const linesGeometry = new THREE.BufferGeometry().setFromPoints(linePoints);
+            const rhizomeLines = new THREE.LineSegments(linesGeometry, lineMaterial);
+            rhizomeGroup.add(rhizomeLines);
+
+            // Populate some nodes with text sprites and hyperstition entities
+            const entities = [];
+
+            // Reusable geometries and materials for entities
+            const geoShapes = [
+                new THREE.IcosahedronGeometry(4, 0),
+                new THREE.OctahedronGeometry(5, 0),
+                new THREE.TetrahedronGeometry(4, 0)
+            ];
+            const matShapes = [
+                new THREE.MeshStandardMaterial({ color: 0xff00ff, wireframe: true, emissive: 0x440044 }),
+                new THREE.MeshStandardMaterial({ color: 0x00ff44, wireframe: true, emissive: 0x004411 }),
+                new THREE.MeshBasicMaterial({ color: 0x111111, wireframe: false, transparent: true, opacity: 0.8 })
+            ];
+
+            for (let i = 0; i < nodes.length; i += 15) {
+                // Add a text sprite
+                const textSprite = createTextSprite(loreTexts[Math.floor(Math.random() * loreTexts.length)]);
+                textSprite.position.copy(nodes[i]);
+                textSprite.position.y += 5; // Float slightly above node
+                rhizomeGroup.add(textSprite);
+
+                // Add a geometric entity
+                const shapeIndex = Math.floor(Math.random() * geoShapes.length);
+                const matIndex = Math.floor(Math.random() * matShapes.length);
+                const entity = new THREE.Mesh(geoShapes[shapeIndex], matShapes[matIndex]);
+                entity.position.copy(nodes[i]);
+
+                // Add some inner chaotic structure
+                const innerEntity = new THREE.Mesh(new THREE.IcosahedronGeometry(2, 0), new THREE.MeshBasicMaterial({ color: 0xff0000, wireframe: true }));
+                entity.add(innerEntity);
+
+                rhizomeGroup.add(entity);
+                entities.push(entity);
+            }
+
+            // Particles (Digital Dust / Ghost Lemur remnants)
+            const particleGeo = new THREE.BufferGeometry();
+            const particleCount = 2000;
+            const posArray = new Float32Array(particleCount * 3);
+            for (let i = 0; i < particleCount * 3; i++) {
+                posArray[i] = (Math.random() - 0.5) * 600;
+            }
+            particleGeo.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+            const particleMat = new THREE.PointsMaterial({
+                size: 1.5,
+                color: 0x00ffaa,
+                transparent: true,
+                opacity: 0.6,
+                blending: THREE.AdditiveBlending
+            });
+            const particlesMesh = new THREE.Points(particleGeo, particleMat);
+            scene.add(particlesMesh);
+
+            // --- INTERACTION ---
+            let targetRotationX = 0;
+            let targetRotationY = 0;
+            let windowHalfX = window.innerWidth / 2;
+            let windowHalfY = window.innerHeight / 2;
+
+            document.addEventListener('mousemove', onDocumentMouseMove, false);
+            window.addEventListener('resize', onWindowResize, false);
+
+            // Touch support for mobile interaction
+            document.addEventListener('touchmove', onDocumentTouchMove, { passive: false });
+
+            function onDocumentMouseMove(event) {
+                targetRotationX = (event.clientX - windowHalfX) * 0.001;
+                targetRotationY = (event.clientY - windowHalfY) * 0.001;
+            }
+
+            function onDocumentTouchMove(event) {
+                if (event.touches.length === 1) {
+                    targetRotationX = (event.touches[0].pageX - windowHalfX) * 0.0015;
+                    targetRotationY = (event.touches[0].pageY - windowHalfY) * 0.0015;
+                }
+            }
+
+            function onWindowResize() {
+                windowHalfX = window.innerWidth / 2;
+                windowHalfY = window.innerHeight / 2;
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            }
+
+            // --- ANIMATION LOOP ---
+            const clock = new THREE.Clock();
+            let cameraZOffset = 100;
+
+            function animate() {
+                requestAnimationFrame(animate);
+
+                const time = clock.getElapsedTime();
+                const delta = clock.getDelta();
+
+                // 1. Camera Movement (Accelerationist pull)
+                // Smoothly ease rotation towards mouse target
+                camera.rotation.y += (-targetRotationX - camera.rotation.y) * 0.05;
+                camera.rotation.x += (-targetRotationY - camera.rotation.x) * 0.05;
+
+                // Move forward steadily through the rhizome
+                cameraZOffset -= 0.6;
+
+                // Infinite Loop mechanism: If we go too far deep, jump back to maintain continuous illusion
+                if (cameraZOffset < -400) {
+                    cameraZOffset = 100;
+                }
+                camera.position.z = cameraZOffset;
+
+                // 2. Animate Entities (Hyperstitions)
+                entities.forEach((entity, index) => {
+                    entity.rotation.x += 0.01;
+                    entity.rotation.y += 0.02;
+                    // Pulsate scale slightly
+                    const scale = 1 + Math.sin(time * 2 + index) * 0.2;
+                    entity.scale.set(scale, scale, scale);
+                });
+
+                // 3. Move Grid to simulate infinite desert
+                gridHelper.position.z = camera.position.z - (camera.position.z % 100);
+                topGrid.position.z = camera.position.z - (camera.position.z % 100);
+
+                // 4. Animate particles
+                particlesMesh.rotation.y = time * 0.05;
+                particlesMesh.position.z = camera.position.z * 0.5; // Parallax effect
+
+                // 5. Glitch lighting occasionally
+                if (Math.random() > 0.98) {
+                    neonGreenLight.intensity = Math.random() * 4;
+                    magentaLight.intensity = Math.random() * 4;
+                } else {
+                    neonGreenLight.intensity = 2;
+                    magentaLight.intensity = 2;
+                }
+
+                renderer.render(scene, camera);
+            }
+
+            // Start loop
+            animate();
+        }
+    </script>
+</body>
+
+</html>

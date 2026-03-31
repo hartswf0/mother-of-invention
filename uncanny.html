@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Uncanny Return</title>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #000;
+            overflow: hidden;
+            font-family: 'Times New Roman', Times, serif;
+            user-select: none;
+        }
+
+        #canvas-container {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+
+        #vignette {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            background: radial-gradient(circle at center, transparent 30%, rgba(0, 0, 0, 0.98) 100%);
+            z-index: 10;
+        }
+
+        #scanlines {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.1) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.03), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.03));
+            background-size: 100% 4px, 3px 100%;
+            z-index: 11;
+            opacity: 0.6;
+        }
+
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 20;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 40px;
+            box-sizing: border-box;
+            color: rgba(200, 190, 180, 0.7);
+        }
+
+        .slide-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            opacity: 0;
+            transition: opacity 3s ease-in-out;
+            max-width: 800px;
+            margin: 0 auto;
+            text-align: center;
+        }
+
+        .text-quote {
+            font-size: 1.3rem;
+            letter-spacing: 2px;
+            line-height: 1.5;
+            text-transform: uppercase;
+            text-shadow: 0 0 15px rgba(0,0,0,1);
+            margin-bottom: 10px;
+        }
+
+        .text-citation {
+            font-size: 0.8rem;
+            letter-spacing: 4px;
+            font-family: monospace;
+            opacity: 0.5;
+            margin-bottom: 40px;
+        }
+
+        /* AXIS INVERSION: The Hostile Extraction */
+        .provocation-text {
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 1.25rem;
+            font-weight: bold;
+            color: #ff6666;
+            background: rgba(15, 0, 0, 0.95);
+            border-left: 6px solid #ff0000;
+            padding: 25px;
+            letter-spacing: 1px;
+            line-height: 1.7;
+            text-align: left;
+            text-shadow: 0 0 10px rgba(255,0,0,0.6);
+            box-shadow: 0 10px 40px rgba(0,0,0,0.9);
+            margin-top: 10px;
+        }
+
+        .hud-element {
+            font-size: 0.8rem;
+            letter-spacing: 4px;
+            font-family: monospace;
+            opacity: 0.5;
+        }
+
+        #start-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #050505;
+            color: #888;
+            z-index: 50;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: opacity 2s;
+        }
+
+        h1 {
+            font-weight: normal;
+            letter-spacing: 8px;
+            margin-bottom: 10px;
+            color: #aaa;
+        }
+
+        p.subtitle {
+            font-size: 0.9rem;
+            font-style: italic;
+            margin-bottom: 40px;
+            color: #666;
+        }
+
+        .blink {
+            animation: blinker 2s linear infinite;
+        }
+
+        @keyframes blinker {
+            50% { opacity: 0; }
+        }
+    </style>
+    <!-- Load Three.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+
+    <div id="start-screen">
+        <h1>THE UNCANNY RETURN</h1>
+        <p class="subtitle">Audio required. Proceed to initiate the hostile extraction.</p>
+        <p class="blink" style="font-family: monospace; letter-spacing: 2px;">CLICK TO SUBMIT TO THE REPETITION</p>
+    </div>
+
+    <div id="vignette"></div>
+    <div id="scanlines"></div>
+    
+    <div id="ui-layer">
+        <div class="hud-element">OBSERVATION_DECK // ANOMALY_DETECTED</div>
+        
+        <div id="slide-container" class="slide-container">
+            <div id="quote-container" class="text-quote"></div>
+            <div id="citation-container" class="text-citation"></div>
+            <div id="provocation-container" class="provocation-text"></div>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; width: 100%; align-items: flex-end;">
+            <div class="hud-element" style="width: 33%;"></div>
+            <div id="advance-hint" class="hud-element blink" style="width: 33%; text-align: center; opacity: 0; transition: opacity 1s;">>>> CLICK TO ADVANCE <<<</div>
+            <div class="hud-element" style="width: 33%; text-align: right;">SYSTEM_FATIGUE: <span id="rep-index">0.00</span>%</div>
+        </div>
+    </div>
+
+    <div id="canvas-container"></div>
+
+    <script>
+        // --- PROCEDURAL SOUND DESIGN (Web Audio API) ---
+        class AudioEngine {
+            constructor() {
+                this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                this.masterGain = this.ctx.createGain();
+                this.masterGain.gain.value = 0.6;
+                this.masterGain.connect(this.ctx.destination);
+                this.currentOscillators = [];
+            }
+
+            stopAll() {
+                this.currentOscillators.forEach(osc => {
+                    try { osc.stop(); } catch(e) {}
+                });
+                this.currentOscillators = [];
+            }
+
+            playDrone() {
+                this.stopAll();
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(45, this.ctx.currentTime); // Sub bass
+                
+                // LFO for creepy wobble
+                const lfo = this.ctx.createOscillator();
+                lfo.type = 'sine';
+                lfo.frequency.value = 0.2;
+                const lfoGain = this.ctx.createGain();
+                lfoGain.gain.value = 5;
+                lfo.connect(lfoGain);
+                lfoGain.connect(osc.frequency);
+
+                gain.gain.setValueAtTime(0, this.ctx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.8, this.ctx.currentTime + 2);
+                
+                osc.connect(gain);
+                gain.connect(this.masterGain);
+                
+                osc.start();
+                lfo.start();
+                this.currentOscillators.push(osc, lfo);
+            }
+
+            playPierce() {
+                this.stopAll();
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(850, this.ctx.currentTime);
+                
+                gain.gain.setValueAtTime(0, this.ctx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.15, this.ctx.currentTime + 3);
+                
+                osc.connect(gain);
+                gain.connect(this.masterGain);
+                osc.start();
+                this.currentOscillators.push(osc);
+            }
+
+            playTick() {
+                this.stopAll();
+                // Simulating a clockwork tick loop
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(1200, this.ctx.currentTime);
+                
+                // Fast envelope
+                gain.gain.setValueAtTime(0, this.ctx.currentTime);
+                
+                setInterval(() => {
+                    if(this.ctx.state === 'running') {
+                        gain.gain.setValueAtTime(0.3, this.ctx.currentTime);
+                        gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.05);
+                    }
+                }, 1000);
+
+                osc.connect(gain);
+                gain.connect(this.masterGain);
+                osc.start();
+                this.currentOscillators.push(osc);
+            }
+
+            playDissonance() {
+                this.stopAll();
+                const osc1 = this.ctx.createOscillator();
+                const osc2 = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                
+                osc1.type = 'sawtooth';
+                osc2.type = 'sawtooth';
+                osc1.frequency.setValueAtTime(150, this.ctx.currentTime);
+                osc2.frequency.setValueAtTime(154, this.ctx.currentTime); // Beating dissonance
+                
+                gain.gain.setValueAtTime(0, this.ctx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.3, this.ctx.currentTime + 2);
+
+                osc1.connect(gain);
+                osc2.connect(gain);
+                gain.connect(this.masterGain);
+                osc1.start();
+                osc2.start();
+                this.currentOscillators.push(osc1, osc2);
+            }
+
+            playThud() {
+                this.stopAll();
+                setInterval(() => {
+                    if(this.ctx.state === 'running') {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'sine';
+                        
+                        osc.frequency.setValueAtTime(150, this.ctx.currentTime);
+                        osc.frequency.exponentialRampToValueAtTime(30, this.ctx.currentTime + 0.2);
+                        
+                        gain.gain.setValueAtTime(0.8, this.ctx.currentTime);
+                        gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.4);
+                        
+                        osc.connect(gain);
+                        gain.connect(this.masterGain);
+                        osc.start();
+                        osc.stop(this.ctx.currentTime + 0.5);
+                    }
+                }, 2000);
+            }
+            
+            playVacuum() {
+                this.stopAll();
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(300, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(10, this.ctx.currentTime + 3);
+                
+                gain.gain.setValueAtTime(0.5, this.ctx.currentTime);
+                gain.gain.linearRampToValueAtTime(0, this.ctx.currentTime + 3);
+                
+                osc.connect(gain);
+                gain.connect(this.masterGain);
+                osc.start();
+                this.currentOscillators.push(osc);
+            }
+        }
+
+        let audio;
+
+        // --- TEXTURES (Procedural Generation) ---
+        function createWoodTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512; canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#1a1410'; ctx.fillRect(0, 0, 512, 512);
+            ctx.globalAlpha = 0.3;
+            for(let i=0; i<100; i++) {
+                ctx.beginPath();
+                ctx.moveTo(0, Math.random() * 512);
+                ctx.bezierCurveTo(170, Math.random() * 512, 340, Math.random() * 512, 512, Math.random() * 512);
+                ctx.lineWidth = Math.random() * 4 + 1;
+                ctx.strokeStyle = Math.random() > 0.5 ? '#0a0805' : '#2a2018';
+                ctx.stroke();
+            }
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.wrapS = THREE.RepeatWrapping; texture.wrapT = THREE.RepeatWrapping;
+            texture.repeat.set(2, 10);
+            return texture;
+        }
+
+        function createWallpaperTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256; canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#222522'; ctx.fillRect(0, 0, 256, 256);
+            ctx.strokeStyle = '#181a18'; ctx.lineWidth = 2;
+            for(let x=0; x<=256; x+=32) {
+                for(let y=0; y<=256; y+=32) {
+                    ctx.beginPath(); ctx.arc(x, y, 12, 0, Math.PI*2); ctx.stroke();
+                    ctx.beginPath(); ctx.arc(x+16, y+16, 6, 0, Math.PI*2); ctx.stroke();
+                }
+            }
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.wrapS = THREE.RepeatWrapping; texture.wrapT = THREE.RepeatWrapping;
+            return texture;
+        }
+
+        function createEyeTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 128; canvas.height = 128;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#d0c8b8'; ctx.fillRect(0,0,128,128);
+            ctx.strokeStyle = 'rgba(150, 20, 20, 0.4)'; ctx.lineWidth = 1;
+            for(let i=0; i<30; i++) {
+                ctx.beginPath(); ctx.moveTo(64, 64); ctx.lineTo(Math.random()*128, Math.random()*128); ctx.stroke();
+            }
+            ctx.beginPath(); ctx.arc(64, 64, 30, 0, Math.PI*2); ctx.fillStyle = '#4a504a'; ctx.fill();
+            ctx.beginPath(); ctx.arc(64, 64, 12, 0, Math.PI*2); ctx.fillStyle = '#050505'; ctx.fill();
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        // --- SCENE SETUP ---
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x050608, 0.04); 
+        scene.background = new THREE.Color(0x050608);
+
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);
+        camera.position.set(0, 1.6, 0);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: false });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        container.appendChild(renderer.domElement);
+
+        const floorMat = new THREE.MeshStandardMaterial({ map: createWoodTexture(), roughness: 0.8, metalness: 0.1 });
+        const wallMat = new THREE.MeshStandardMaterial({ map: createWallpaperTexture(), roughness: 0.9, metalness: 0.0 });
+        const ceilingMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 1.0 });
+        const brassMat = new THREE.MeshStandardMaterial({ color: 0x554422, roughness: 0.3, metalness: 0.8 });
+        const eyeTex = createEyeTexture();
+
+        // --- ARCHITECTURE ---
+        const segmentLength = 20;
+        const segmentCount = 6;
+        const segments = [];
+        const entities = [];
+
+        function createHallSegment(zOffset) {
+            const group = new THREE.Group();
+            
+            const floor = new THREE.Mesh(new THREE.PlaneGeometry(6, segmentLength), floorMat);
+            floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; group.add(floor);
+
+            const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(6, segmentLength), ceilingMat);
+            ceiling.rotation.x = Math.PI / 2; ceiling.position.y = 4; group.add(ceiling);
+
+            const leftWall = new THREE.Mesh(new THREE.PlaneGeometry(segmentLength, 4), wallMat);
+            leftWall.rotation.y = Math.PI / 2; leftWall.position.set(-3, 2, 0); leftWall.receiveShadow = true; group.add(leftWall);
+
+            const rightWall = new THREE.Mesh(new THREE.PlaneGeometry(segmentLength, 4), wallMat);
+            rightWall.rotation.y = -Math.PI / 2; rightWall.position.set(3, 2, 0); rightWall.receiveShadow = true; group.add(rightWall);
+
+            const rand = Math.random();
+            if (rand > 0.7) {
+                const hearth = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1, 1), new THREE.MeshStandardMaterial({ color: 0x221111 }));
+                hearth.position.set(2.4, 0.5, (Math.random() - 0.5) * 10); group.add(hearth);
+                const coals = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.2, 0.6), new THREE.MeshBasicMaterial({ color: 0xff3300 }));
+                coals.position.copy(hearth.position); coals.position.y += 0.5; group.add(coals);
+                const hLight = new THREE.PointLight(0xff5511, 1, 10);
+                hLight.position.copy(coals.position); hLight.castShadow = true; group.add(hLight);
+                entities.push({ type: 'flicker', light: hLight, baseIntensity: 1 });
+            } else if (rand > 0.4) {
+                const gear = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 0.1, 16), brassMat);
+                gear.rotation.x = Math.PI / 2; gear.position.set(-2.8, 2, (Math.random() - 0.5) * 10); gear.castShadow = true; group.add(gear);
+                const gLight = new THREE.PointLight(0x88aaff, 0.5, 8);
+                gLight.position.copy(gear.position); gLight.position.x += 1; group.add(gLight);
+                entities.push({ type: 'gear', mesh: gear, speed: (Math.random() * 0.02) + 0.01 });
+            } else {
+                const eye = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 16), new THREE.MeshBasicMaterial({ map: eyeTex }));
+                eye.position.set((Math.random() > 0.5 ? 1 : -1) * 2.5, 3.5, (Math.random() - 0.5) * 15); group.add(eye);
+                entities.push({ type: 'eye', mesh: eye, worldPos: new THREE.Vector3() });
+            }
+
+            group.position.z = zOffset; scene.add(group);
+            return group;
+        }
+
+        for (let i = 0; i < segmentCount; i++) segments.push(createHallSegment(-i * segmentLength));
+
+        // --- THE DOUBLE ---
+        const doubleGroup = new THREE.Group();
+        const doubleMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.8 });
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 1.8, 8), doubleMat); body.position.y = 0.9; doubleGroup.add(body);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 8), doubleMat); head.position.y = 2.0; doubleGroup.add(head);
+        doubleGroup.position.z = -segmentLength * 2.5; scene.add(doubleGroup);
+
+        scene.add(new THREE.AmbientLight(0x111116));
+
+        // --- INTERACTION ---
+        let targetRotX = 0, targetRotY = 0;
+        document.addEventListener('mousemove', (e) => {
+            targetRotY = -((e.clientX / window.innerWidth) * 2 - 1) * 0.8; 
+            targetRotX = (-(e.clientY / window.innerHeight) * 2 + 1) * 0.3;
+        });
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // --- ARCHITECTURAL PROMPT SLIDES ---
+        const slides = [
+            {
+                quote: "\"The 'uncanny' is that class of the terrifying which leads back to something long known to us, once very familiar.\"",
+                citation: "- Sigmund Freud, The \"Uncanny\" (1919)",
+                provocation: "ARCHITECTURAL PROMPT: Design a smart home where the core sanctuary protocols are secretly dependent on the resident's eventual destruction. At what exact moment does the bedroom lock you in instead of locking them out?",
+                sound: 'drone'
+            },
+            {
+                quote: "\"...everything is unheimlich that ought to have remained hidden and secret and has become visible.\"",
+                citation: "- Sigmund Freud, quoting Schelling",
+                provocation: "ARCHITECTURAL PROMPT: Assume your home's security cameras and biometric sensors do not clarify reality, but violently expose repressed domestic terrors. What is the catastrophic cost of having no blind spots in a memory mansion?",
+                sound: 'pierce'
+            },
+            {
+                quote: "\"What is heimlich thus comes to be unheimlich.\"",
+                citation: "- Sigmund Freud, analyzing dictionary definitions",
+                provocation: "ARCHITECTURAL PROMPT: Build a biometric security system that relies entirely on separating the 'recognized resident' from the 'unknown intruder.' Now, force the house to categorize the owner's own trauma as the primary foreign threat.",
+                sound: 'tick'
+            },
+            {
+                quote: "\"An uncanny effect is often and easily produced by effacing the distinction between imagination and reality...\"",
+                citation: "- Sigmund Freud",
+                provocation: "ARCHITECTURAL PROMPT: Break the boundary between the physical floorplan and the resident's memories. Design a smart-glass interface or a hallway that actively alters its geometry based on the inhabitant's worst intrusive thoughts.",
+                sound: 'dissonance'
+            },
+            {
+                quote: "\"The 'double' ... from having been an assurance of immortality, he becomes the ghastly harbinger of death.\"",
+                citation: "- Sigmund Freud, summarizing Otto Rank",
+                provocation: "ARCHITECTURAL PROMPT: The mansion's central AI was programmed to be a perfect digital twin of the owner to anticipate their every need. At what plot point does the house decide the physical owner is now obsolete?",
+                sound: 'drone'
+            },
+            {
+                quote: "\"...an involuntary return to the same situation... results in the same feeling of helplessness and of something uncanny.\"",
+                citation: "- Sigmund Freud",
+                provocation: "ARCHITECTURAL PROMPT: Trap the resident in an inescapable loop of automated domestic routines. Design a floorplan that seamlessly loops back on itself, proving their 'free will' to leave the house is a structural delusion.",
+                sound: 'thud'
+            },
+            {
+                quote: "\"The prefix 'un' is the token of repression.\"",
+                citation: "- Sigmund Freud",
+                provocation: "ARCHITECTURAL PROMPT: The smart home's error logs and blueprint labels fail to contain the structural anomalies they describe. How does the house's interface articulate the leak when its own root code begins to rot?",
+                sound: 'vacuum'
+            },
+            {
+                quote: "\"An uncanny experience occurs either when repressed infantile complexes have been revived... or when the primitive beliefs we have surmounted seem once more to be confirmed.\"",
+                citation: "- Sigmund Freud",
+                provocation: "ARCHITECTURAL PROMPT: The mansion's sleek, ultra-modern climate control and lighting are merely a fragile simulation covering the archaic, breathing entity of the foundation itself. What specific structural failure shatters this smart-home simulation?",
+                sound: 'dissonance'
+            }
+        ];
+        
+        const slideEl = document.getElementById('slide-container');
+        const quoteEl = document.getElementById('quote-container');
+        const citationEl = document.getElementById('citation-container');
+        const provocationEl = document.getElementById('provocation-container');
+        const advanceHintEl = document.getElementById('advance-hint');
+        
+        let slideIndex = 0;
+        let isTransitioning = false;
+
+        function cycleSlides() {
+            if (isTransitioning) return;
+            isTransitioning = true;
+            
+            slideEl.style.opacity = 0;
+            advanceHintEl.style.opacity = 0;
+            
+            setTimeout(() => {
+                const currentSlide = slides[slideIndex];
+                quoteEl.innerText = currentSlide.quote;
+                citationEl.innerText = currentSlide.citation;
+                provocationEl.innerText = currentSlide.provocation;
+                
+                // Trigger Sound Design
+                if(audio) {
+                    switch(currentSlide.sound) {
+                        case 'drone': audio.playDrone(); break;
+                        case 'pierce': audio.playPierce(); break;
+                        case 'tick': audio.playTick(); break;
+                        case 'dissonance': audio.playDissonance(); break;
+                        case 'thud': audio.playThud(); break;
+                        case 'vacuum': audio.playVacuum(); break;
+                    }
+                }
+
+                slideEl.style.opacity = 1;
+                slideIndex = (slideIndex + 1) % slides.length;
+                
+                // Allow next click after fade in completes
+                setTimeout(() => {
+                    isTransitioning = false;
+                    advanceHintEl.style.opacity = 0.5;
+                }, 3000); 
+            }, 3000); // Wait for fade out
+        }
+
+        // --- GAME LOOP ---
+        const clock = new THREE.Clock();
+        const baseSpeed = 2.5; 
+        let isStarted = false;
+        let totalDistance = 0;
+
+        document.getElementById('start-screen').addEventListener('click', function(e) {
+            e.stopPropagation();
+            // Initialize Audio on user gesture
+            audio = new AudioEngine();
+            this.style.opacity = 0;
+            setTimeout(() => {
+                this.style.display = 'none';
+                isStarted = true;
+                cycleSlides(); // initial load
+            }, 2000);
+        });
+
+        // Click to advance logic
+        document.addEventListener('click', (e) => {
+            if (isStarted && !isTransitioning && e.target.id !== 'start-screen') {
+                cycleSlides();
+            }
+        });
+
+        function animate() {
+            requestAnimationFrame(animate);
+            if (!isStarted) { renderer.render(scene, camera); return; }
+
+            const delta = clock.getDelta();
+            const time = clock.getElapsedTime();
+
+            camera.position.z -= baseSpeed * delta;
+            totalDistance += baseSpeed * delta;
+            document.getElementById('rep-index').innerText = (totalDistance).toFixed(2);
+
+            camera.rotation.y += (targetRotY - camera.rotation.y) * 0.05;
+            camera.rotation.x += (targetRotX - camera.rotation.x) * 0.05;
+            camera.position.y = 1.6 + Math.sin(time * 3) * 0.05;
+
+            doubleGroup.position.z = camera.position.z - (segmentLength * 2.2);
+            doubleGroup.position.x += (camera.position.x - doubleGroup.position.x) * 0.1;
+
+            segments.forEach(seg => {
+                if (camera.position.z < seg.position.z - segmentLength) {
+                    seg.position.z -= segmentLength * segmentCount;
+                }
+            });
+
+            entities.forEach(ent => {
+                if (ent.type === 'flicker') ent.light.intensity = ent.baseIntensity + Math.random() * 0.4 - 0.2;
+                else if (ent.type === 'gear') ent.mesh.rotation.z += ent.speed;
+                else if (ent.type === 'eye') {
+                    ent.mesh.getWorldPosition(ent.worldPos);
+                    if (ent.worldPos.z < camera.position.z) {
+                        const lookTarget = camera.position.clone();
+                        lookTarget.x += Math.sin(time * 10) * 0.1;
+                        ent.mesh.lookAt(lookTarget);
+                        ent.mesh.rotateY(-Math.PI/2);
+                    }
+                }
+            });
+
+            renderer.render(scene, camera);
+        }
+
+        animate();
+    </script>
+</body>
+</html>
